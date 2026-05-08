@@ -1,4 +1,3 @@
-import { put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { v4 as uuidv4 } from "uuid";
 
@@ -34,15 +33,22 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
-    const ext = file.name.split(".").pop() || "png";
-    const filename = `${uuidv4()}.${ext}`;
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const { put } = await import("@vercel/blob");
+      const ext = file.name.split(".").pop() || "png";
+      const filename = `${uuidv4()}.${ext}`;
+      const blob = await put(filename, file, {
+        access: "public",
+        addRandomSuffix: false,
+      });
+      return NextResponse.json({ url: blob.url });
+    }
 
-    const blob = await put(filename, file, {
-      access: "public",
-      addRandomSuffix: false,
-    });
-
-    return NextResponse.json({ url: blob.url });
+    // Fallback for environments without Vercel Blob token configured
+    return NextResponse.json(
+      { error: "BLOB_READ_WRITE_TOKEN not configured. Set it in Vercel environment variables." },
+      { status: 500 }
+    );
   } catch (error) {
     console.error("Upload error:", error);
     return NextResponse.json({ error: "Upload failed" }, { status: 500 });
